@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Focus Tracker — Anwaar</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg:#0c0c0a; --surface:#131311; --surface2:#1a1a17; --surface3:#212120;
+    --border:rgba(255,255,255,0.06); --border2:rgba(255,255,255,0.11); --border3:rgba(255,255,255,0.18);
+    --text:#ede9e0; --muted:#706e66; --faint:#343330; --faint2:#252422;
+    --accent:#c8b67e; --accent2:#8fbf9f; --accent3:#bf8f8f; --accent4:#8fa8bf; --accent5:#9e8fbf;
+    --tag-shopify-bg:rgba(143,191,159,0.1); --tag-shopify:#8fbf9f;
+    --tag-affiliate-bg:rgba(200,182,126,0.1); --tag-affiliate:#c8b67e;
+    --tag-yt-bg:rgba(191,143,143,0.1); --tag-yt:#bf8f8f;
+    --tag-masters-bg:rgba(158,143,191,0.1); --tag-masters:#9e8fbf;
+    --tag-fiverr-bg:rgba(143,168,191,0.1); --tag-fiverr:#8fa8bf;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  html{scroll-behavior:smooth;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;min-height:100vh;overflow-x:hidden;}
+  body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");pointer-events:none;z-index:9999;}
+  .layout{display:grid;grid-template-columns:255px 1px 1fr;min-height:100vh;transition:grid-template-columns 0.35s cubic-bezier(0.4,0,0.2,1);}
+  .layout.collapsed{grid-template-columns:50px 1px 1fr;}
+
+  /* ── SIDEBAR ── */
+  .sidebar{background:var(--surface);position:sticky;top:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;padding:1.5rem 1.4rem;transition:all 0.35s cubic-bezier(0.4,0,0.2,1);width:255px;}
+  .layout.collapsed .sidebar{width:50px;padding:1.5rem 0.35rem;}
+  .sidebar::-webkit-scrollbar{width:3px;} .sidebar::-webkit-scrollbar-track{background:transparent;} .sidebar::-webkit-scrollbar-thumb{background:var(--faint);border-radius:3px;}
+  
+  .sidebar-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.75rem;position:relative;transition:all 0.35s;}
+  .layout.collapsed .sidebar-header{justify-content:center;margin-bottom:2rem;}
+  
+  .sidebar-toggle{background:none;border:1px solid var(--border2);border-radius:6px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);transition:all 0.2s;flex-shrink:0;}
+  .sidebar-toggle:hover{border-color:var(--accent);color:var(--accent);}
+  .sidebar-toggle svg{width:14px;height:14px;transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);}
+  .layout.collapsed .sidebar-toggle svg{transform:rotate(180deg);}
+  
+  .logo{font-family:'Instrument Serif',serif;font-size:21px;color:var(--accent);letter-spacing:-0.02em;line-height:1.15;white-space:nowrap;transition:opacity 0.35s,max-width 0.35s;}
+  .layout.collapsed .logo{opacity:0;max-width:0;overflow:hidden;}
+  .logo span{display:block;font-size:10px;font-family:'DM Mono',monospace;color:var(--muted);font-weight:300;letter-spacing:0.1em;margin-top:5px;}
+  
+  .sidebar-sep{height:1px;background:linear-gradient(90deg,var(--border2) 0%,transparent 100%);margin-bottom:1.5rem;transition:opacity 0.35s;}
+  .layout.collapsed .sidebar-sep{opacity:0;margin-bottom:0;}
+  
+  .date-block{margin-bottom:1.75rem;transition:all 0.35s;}
+  .layout.collapsed .date-block{opacity:0;max-height:0;margin:0;overflow:hidden;}
+  
+  .date-day{font-family:'Instrument Serif',serif;font-size:48px;line-height:1;color:var(--text);opacity:0.1;letter-spacing:-0.03em;}
+  .date-full{font-size:10.5px;color:var(--muted);margin-top:5px;letter-spacing:0.07em;}
+  
+  .nav-label{font-size:9.5px;color:var(--muted);letter-spacing:0.14em;text-transform:uppercase;margin-bottom:7px;padding-left:2px;transition:all 0.35s;}
+  .layout.collapsed .nav-label{opacity:0;max-height:0;margin:0;overflow:hidden;}
+  
+  .nav-list{margin-bottom:1.75rem;transition:all 0.35s;}
+  .layout.collapsed .nav-list{opacity:0;max-height:0;margin:0;overflow:hidden;}
+  
+  .nav-item{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;border-radius:6px;cursor:pointer;font-size:11.5px;color:var(--muted);border:1px solid transparent;transition:all 0.15s;user-select:none;margin-bottom:2px;}
+  .nav-item:hover{color:var(--text);background:var(--surface2);}
+  .nav-item.active{color:var(--text);background:var(--surface2);border-color:var(--border2);}
+  .nav-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-right:9px;}
+  .nav-left{display:flex;align-items:center;}
+  .nav-count{font-size:9.5px;color:var(--faint);padding:1px 6px;border-radius:8px;min-width:20px;text-align:center;background:var(--faint2);transition:all 0.35s;}
+  .layout.collapsed .nav-count{opacity:0;max-width:0;overflow:hidden;}
+  .nav-item.active .nav-count{color:var(--muted);background:var(--surface3);}
+  
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:1.5rem;transition:all 0.35s;}
+  .layout.collapsed .stats-grid{opacity:0;max-height:0;margin:0;overflow:hidden;}
+  
+  .stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 11px;}
+  .stat-box .val{font-family:'Instrument Serif',serif;font-size:26px;color:var(--text);line-height:1;}
+  .stat-box .lbl{font-size:9.5px;color:var(--muted);margin-top:3px;letter-spacing:0.05em;}
+  
+  .progress-wrap{margin-bottom:1.5rem;transition:all 0.35s;}
+  .layout.collapsed .progress-wrap{opacity:0;max-height:0;margin:0;overflow:hidden;}
+  
+  .progress-label{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin-bottom:7px;letter-spacing:0.05em;}
+  .progress-track{height:1.5px;background:var(--faint);border-radius:2px;overflow:hidden;}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent) 0%,#e8d4a0 100%);border-radius:2px;transition:width 0.5s cubic-bezier(.4,0,.2,1);}
+  
+  .sidebar-footer{margin-top:auto;padding-top:1.25rem;border-top:1px solid var(--border);font-size:9.5px;color:var(--faint);letter-spacing:0.05em;line-height:1.8;transition:all 0.35s;}
+  .layout.collapsed .sidebar-footer{opacity:0;max-height:0;overflow:hidden;border:none;padding:0;margin:0;}
+
+  /* ── DIVIDER ── */
+  .divider{width:1px;min-height:100vh;position:relative;background:transparent;flex-shrink:0;}
+  .divider::before{content:'';position:absolute;top:0;left:0;width:1px;height:100%;background:linear-gradient(180deg,transparent 0%,var(--border) 5%,var(--border2) 20%,rgba(200,182,126,0.2) 45%,rgba(200,182,126,0.25) 50%,rgba(200,182,126,0.2) 55%,var(--border2) 80%,var(--border) 95%,transparent 100%);}
+  .divider::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:0.4;}
+
+  /* ── MAIN ── */
+  .main{padding:2.5rem 3rem 5rem;display:flex;flex-direction:column;align-items:center;transition:all 0.35s cubic-bezier(0.4,0,0.2,1);}
+  .main-inner{width:100%;max-width:620px;}
+
+  .main-header{margin-bottom:0;animation:fadeUp 0.4s ease both;text-align:center;}
+  .main-eyebrow{font-size:9.5px;color:var(--muted);letter-spacing:0.16em;text-transform:uppercase;margin-bottom:8px;}
+  .main-title{font-family:'Instrument Serif',serif;font-size:34px;color:var(--text);letter-spacing:-0.025em;line-height:1.15;}
+  .main-title em{font-style:italic;color:var(--accent);}
+  .main-sub{font-size:11px;color:var(--muted);margin-top:8px;letter-spacing:0.03em;}
+
+  .header-ornament{display:flex;align-items:center;justify-content:center;gap:10px;margin:1.5rem 0 1.75rem;}
+  .orn-line{height:1px;width:70px;background:linear-gradient(90deg,transparent,var(--border2));}
+  .orn-line.r{background:linear-gradient(90deg,var(--border2),transparent);}
+  .orn-diamond{width:5px;height:5px;background:var(--accent);transform:rotate(45deg);opacity:0.45;}
+  .orn-dot{width:3px;height:3px;border-radius:50%;background:var(--accent);opacity:0.25;}
+
+  /* ── VIEW TABS ── */
+  .view-tabs{display:flex;gap:0;margin-bottom:2rem;background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:3px;animation:fadeUp 0.4s 0.04s ease both;}
+  .view-tab{flex:1;text-align:center;padding:8px 10px;border-radius:7px;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:var(--muted);cursor:pointer;transition:all 0.18s;user-select:none;border:1px solid transparent;}
+  .view-tab:hover{color:var(--text);}
+  .view-tab.active{background:var(--surface2);color:var(--text);border-color:var(--border2);}
+  .view-tab .tab-icon{display:block;font-size:14px;margin-bottom:2px;opacity:0.6;transition:all 0.2s;}
+  .view-tab.active .tab-icon{opacity:1;transform:scale(1.1);}
+
+  /* ── VIEW PANELS ── */
+  .view-panel{display:none;animation:fadeUp 0.3s ease both;}
+  .view-panel.active{display:block;}
+
+  /* ── ADD FORM ── */
+  .add-form{display:flex;gap:7px;margin-bottom:2rem;animation:fadeUp 0.4s 0.06s ease both;}
+  .add-form input{flex:1;background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;font-size:12.5px;font-family:'DM Mono',monospace;font-weight:300;color:var(--text);outline:none;transition:border-color 0.2s,background 0.2s;}
+  .add-form input::placeholder{color:var(--muted);opacity:0.55;}
+  .add-form input:focus{border-color:rgba(200,182,126,0.4);background:var(--surface2);}
+  .add-form select{background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:10px 10px;font-size:11.5px;font-family:'DM Mono',monospace;color:var(--muted);outline:none;cursor:pointer;transition:border-color 0.2s;}
+  .add-form select:focus{border-color:rgba(200,182,126,0.4);color:var(--text);}
+  .add-btn{background:var(--accent);border:none;border-radius:8px;padding:10px 18px;font-size:12px;font-family:'DM Mono',monospace;font-weight:500;color:#0c0c0a;cursor:pointer;white-space:nowrap;letter-spacing:0.02em;transition:opacity 0.15s,transform 0.1s;}
+  .add-btn:hover{opacity:0.84;} .add-btn:active{transform:scale(0.97);}
+
+  /* ── SECTION HEADERS ── */
+  .section-header{display:flex;align-items:center;gap:10px;margin-bottom:9px;margin-top:1.5rem;}
+  .section-header:first-of-type{margin-top:0;}
+  .section-title{font-size:9.5px;color:var(--muted);letter-spacing:0.14em;text-transform:uppercase;white-space:nowrap;}
+  .section-line{flex:1;height:1px;background:var(--border);}
+
+  /* collapsible completed */
+  .completed-toggle{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;margin-top:1.5rem;margin-bottom:9px;padding:4px 0;}
+  .completed-toggle:hover .section-title{color:var(--text);}
+  .toggle-arrow{width:18px;height:18px;border:1px solid var(--faint);border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:border-color 0.2s;}
+  .toggle-arrow svg{transition:transform 0.25s cubic-bezier(.4,0,.2,1);}
+  .toggle-arrow.open svg{transform:rotate(180deg);}
+  .completed-body{overflow:hidden;max-height:0;opacity:0;transition:max-height 0.38s cubic-bezier(.4,0,.2,1),opacity 0.28s;}
+  .completed-body.open{max-height:3000px;opacity:1;}
+  .completed-count{font-size:9.5px;color:var(--faint);padding:1px 7px;background:var(--faint2);border-radius:8px;}
+
+  /* ── TASK CARD ── */
+  .task{display:flex;align-items:flex-start;gap:11px;padding:12px 15px;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:5px;cursor:pointer;transition:border-color 0.15s,background 0.15s;animation:fadeUp 0.3s ease both;position:relative;overflow:hidden;}
+  .task::before{content:'';position:absolute;left:0;top:22%;bottom:22%;width:2px;background:transparent;border-radius:0 2px 2px 0;transition:background 0.2s,top 0.2s,bottom 0.2s;}
+  .task:hover{border-color:var(--border2);background:var(--surface2);}
+  .task:hover::before{background:var(--accent);top:16%;bottom:16%;}
+  .task.done{opacity:0.28;}
+  .task.done .task-text{text-decoration:line-through;color:var(--muted);}
+  .task.done::before{background:transparent!important;}
+  .cb{width:17px;height:17px;border-radius:50%;border:1.5px solid var(--faint);flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+  .task:hover .cb{border-color:var(--muted);}
+  .task.done .cb{background:var(--accent);border-color:var(--accent);}
+  .cb svg{display:none;} .task.done .cb svg{display:block;}
+  .task-body{flex:1;min-width:0;}
+  .task-text{font-size:12.5px;color:var(--text);line-height:1.5;font-weight:300;}
+  .task-meta{display:flex;align-items:center;gap:7px;margin-top:5px;}
+  .task-tag{font-size:9.5px;padding:2px 7px;border-radius:4px;letter-spacing:0.04em;}
+  .task-tag.shopify{background:var(--tag-shopify-bg);color:var(--tag-shopify);}
+  .task-tag.affiliate{background:var(--tag-affiliate-bg);color:var(--tag-affiliate);}
+  .task-tag.yt{background:var(--tag-yt-bg);color:var(--tag-yt);}
+  .task-tag.masters{background:var(--tag-masters-bg);color:var(--tag-masters);}
+  .task-tag.fiverr{background:var(--tag-fiverr-bg);color:var(--tag-fiverr);}
+  .task-time{font-size:9.5px;color:var(--faint);}
+  .del-btn{background:none;border:none;color:var(--faint);cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;border-radius:4px;opacity:0;flex-shrink:0;transition:opacity 0.15s,color 0.15s;}
+  .task:hover .del-btn{opacity:1;} .del-btn:hover{color:var(--accent3);}
+
+  /* ── WEEK DAYS ── */
+  .day-cols{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:1.75rem;}
+  .day-col{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 8px;cursor:pointer;transition:border-color 0.15s,background 0.15s;}
+  .day-col:hover{border-color:var(--border2);background:var(--surface2);}
+  .day-col.today{border-color:rgba(200,182,126,0.35);}
+  .day-col.today .day-name{color:var(--accent);}
+  .day-name{font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px;text-align:center;}
+  .day-num-small{font-family:'Instrument Serif',serif;font-size:18px;color:var(--text);opacity:0.5;text-align:center;line-height:1;}
+  .day-col.today .day-num-small{opacity:1;}
+  .day-dots{display:flex;justify-content:center;gap:2px;margin-top:5px;min-height:6px;}
+  .day-dot{width:4px;height:4px;border-radius:50%;background:var(--accent);opacity:0.4;}
+  .day-dot.done{opacity:0.15;}
+
+  /* ── MONTH HEADER ── */
+  .month-header{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:1.25rem 1.4rem;margin-bottom:1.5rem;position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;}
+  .month-header::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0.35;}
+  .month-nav{display:flex;gap:10px;align-items:center;}
+  .month-btn{background:none;border:1px solid var(--border2);border-radius:6px;color:var(--muted);cursor:pointer;padding:5px 10px;font-size:11px;transition:all 0.2s;}
+  .month-btn:hover{color:var(--text);border-color:var(--border);}
+  .month-title{font-size:12px;color:var(--text);letter-spacing:0.05em;text-transform:uppercase;min-width:120px;text-align:center;}
+
+  /* daily plan */
+  .daily-info{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:1.1rem 1.4rem;margin-bottom:1.5rem;display:flex;align-items:center;justify-content:space-between;position:relative;overflow:hidden;}
+  .daily-info::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent2),transparent);opacity:0.3;}
+  .daily-info-left .di-label{font-size:9.5px;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px;}
+  .daily-info-left .di-day{font-family:'Instrument Serif',serif;font-size:22px;color:var(--text);line-height:1;}
+  .daily-reset-note{font-size:9.5px;color:var(--faint);text-align:right;line-height:1.6;}
+
+  .empty{font-size:11.5px;color:var(--faint);padding:2.5rem 0;text-align:center;letter-spacing:0.04em;line-height:1.8;}
+
+  /* ── QUOTE ── */
+  .quote-section{margin-top:3.5rem;padding-top:2.25rem;position:relative;text-align:center;animation:fadeUp 0.5s 0.2s ease both;}
+  .quote-section::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:1px;height:40px;background:linear-gradient(180deg,transparent,var(--border2));}
+  .quote-mark{display:block;font-family:'Instrument Serif',serif;font-size:52px;color:var(--accent);opacity:0.12;line-height:0.7;margin-bottom:1.1rem;}
+  .quote-text{font-family:'Instrument Serif',serif;font-style:italic;font-size:16.5px;color:var(--text);opacity:0.4;line-height:1.7;letter-spacing:0.01em;max-width:400px;margin:0 auto;}
+  .quote-author{font-size:9.5px;color:var(--muted);letter-spacing:0.12em;margin-top:12px;text-transform:uppercase;opacity:0.5;}
+
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+  @media(max-width:700px){
+    .layout{grid-template-columns:1fr;}
+    .divider{display:none;}
+    .sidebar{position:relative;height:auto;}
+    .main{padding:1.5rem 1.25rem 4rem;align-items:stretch;}
+    .main-inner{max-width:100%;}
+    .main-header{text-align:left;}
+    .header-ornament{justify-content:flex-start;}
+    .day-cols{grid-template-columns:repeat(4,1fr);}
+  }
+</style>
+</head>
+<body>
+<div class="layout" id="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">Focus Tracker<span>// builder's dashboard</span></div>
+      <button class="sidebar-toggle" onclick="toggleSidebar()" title="Collapse sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+    </div>
+    <div class="sidebar-sep"></div>
+    <div class="date-block">
+      <div class="date-day" id="day-num"></div>
+      <div class="date-full" id="date-full"></div>
+    </div>
+    <div class="nav-list">
+      <div class="nav-label">Projects</div>
+      <div class="nav-item active" onclick="setTag('all',this)"><span class="nav-left"><span class="nav-dot" style="background:#5a5850"></span><span>All tasks</span></span><span class="nav-count" id="count-all">0</span></div>
+      <div class="nav-item" onclick="setTag('shopify',this)"><span class="nav-left"><span class="nav-dot" style="background:var(--tag-shopify)"></span><span>Shopify dev</span></span><span class="nav-count" id="count-shopify">0</span></div>
+      <div class="nav-item" onclick="setTag('affiliate',this)"><span class="nav-left"><span class="nav-dot" style="background:var(--tag-affiliate)"></span><span>Affiliate</span></span><span class="nav-count" id="count-affiliate">0</span></div>
+      <div class="nav-item" onclick="setTag('yt',this)"><span class="nav-left"><span class="nav-dot" style="background:var(--tag-yt)"></span><span>YouTube</span></span><span class="nav-count" id="count-yt">0</span></div>
+      <div class="nav-item" onclick="setTag('masters',this)"><span class="nav-left"><span class="nav-dot" style="background:var(--tag-masters)"></span><span>Masters</span></span><span class="nav-count" id="count-masters">0</span></div>
+      <div class="nav-item" onclick="setTag('fiverr',this)"><span class="nav-left"><span class="nav-dot" style="background:var(--tag-fiverr)"></span><span>Freelance</span></span><span class="nav-count" id="count-fiverr">0</span></div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="val" id="s-total">0</div><div class="lbl">total</div></div>
+      <div class="stat-box"><div class="val" id="s-done">0</div><div class="lbl">done</div></div>
+      <div class="stat-box"><div class="val" id="s-rem">0</div><div class="lbl">remaining</div></div>
+      <div class="stat-box"><div class="val" id="s-pct">0%</div><div class="lbl">complete</div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-label"><span>Today's progress</span><span id="prog-label">0%</span></div>
+      <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
+  </aside>
+
+  <!-- DIVIDER -->
+  <div class="divider"></div>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="main-inner">
+
+      <div class="main-header">
+        <div class="main-eyebrow">daily focus</div>
+        <div class="main-title">What gets done <em>today?</em></div>
+        <div class="main-sub" id="main-sub">Loading...</div>
+      </div>
+
+      <div class="header-ornament">
+        <div class="orn-line"></div>
+        <div class="orn-dot"></div>
+        <div class="orn-diamond"></div>
+        <div class="orn-dot"></div>
+        <div class="orn-line r"></div>
+      </div>
+
+      <!-- VIEW TABS -->
+      <div class="view-tabs">
+        <div class="view-tab active" onclick="setView('daily',this)">
+          <span class="tab-icon">◆</span>Daily
+        </div>
+        <div class="view-tab" onclick="setView('weekly',this)">
+          <span class="tab-icon">◇</span>Weekly
+        </div>
+        <div class="view-tab" onclick="setView('monthly',this)">
+          <span class="tab-icon">◈</span>Monthly
+        </div>
+      </div>
+
+      <!-- ── DAILY VIEW ── -->
+      <div class="view-panel active" id="view-daily">
+        <div class="daily-info">
+          <div class="daily-info-left">
+            <div class="di-label">Today's plan</div>
+            <div class="di-day" id="di-day"></div>
+          </div>
+          <div class="daily-reset-note">Persists for<br/>planning</div>
+        </div>
+        <div class="add-form">
+          <input type="text" id="daily-input" placeholder="Plan what you'll do..." />
+          <select id="daily-tag">
+            <option value="shopify">Shopify dev</option>
+            <option value="affiliate">Affiliate</option>
+            <option value="yt">YouTube</option>
+            <option value="masters">Masters</option>
+            <option value="fiverr">Freelance</option>
+          </select>
+          <button class="add-btn" onclick="addDaily()">+ Add</button>
+        </div>
+        <div id="daily-list"></div>
+      </div>
+
+      <!-- ── WEEKLY VIEW ── -->
+      <div class="view-panel" id="view-weekly">
+        <div class="month-header">
+          <div style="flex:1;"></div>
+          <div class="month-title">This week's goals</div>
+          <div style="flex:1;text-align:right;"><span class="month-title" id="week-range" style="font-size:10px;"></span></div>
+        </div>
+
+        <!-- day strip -->
+        <div class="day-cols" id="day-cols"></div>
+
+        <div class="add-form">
+          <input type="text" id="weekly-input" placeholder="Add a weekly goal..." />
+          <select id="weekly-tag">
+            <option value="shopify">Shopify dev</option>
+            <option value="affiliate">Affiliate</option>
+            <option value="yt">YouTube</option>
+            <option value="masters">Masters</option>
+            <option value="fiverr">Freelance</option>
+          </select>
+          <button class="add-btn" onclick="addWeekly()">+ Add</button>
+        </div>
+        <div id="weekly-list"></div>
+      </div>
+
+      <!-- ── MONTHLY VIEW ── -->
+      <div class="view-panel" id="view-monthly">
+        <div class="month-header">
+          <button class="month-btn" onclick="prevMonth()">← Prev</button>
+          <div class="month-title" id="month-title">January 2026</div>
+          <button class="month-btn" onclick="nextMonth()">Next →</button>
+        </div>
+        <div class="add-form">
+          <input type="text" id="monthly-input" placeholder="Add a monthly goal..." />
+          <select id="monthly-tag">
+            <option value="shopify">Shopify dev</option>
+            <option value="affiliate">Affiliate</option>
+            <option value="yt">YouTube</option>
+            <option value="masters">Masters</option>
+            <option value="fiverr">Freelance</option>
+          </select>
+          <button class="add-btn" onclick="addMonthly()">+ Add</button>
+        </div>
+        <div id="monthly-list"></div>
+      </div>
+
+      <!-- QUOTE -->
+      <div class="quote-section">
+        <span class="quote-mark">"</span>
+        <div class="quote-text" id="quote-text"></div>
+        <div class="quote-author" id="quote-author"></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+/* ─── DATA ─── */
+const TAGS = {shopify:'Shopify dev',affiliate:'Affiliate',yt:'YouTube',masters:'Masters',fiverr:'Freelance'};
+const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAYS_FULL  = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS     = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+const QUOTES = [
+  {text:"The secret of getting ahead is getting started.",author:"Mark Twain"},
+  {text:"You don't have to be great to start, but you have to start to be great.",author:"Zig Ziglar"},
+  {text:"Work while they sleep. Learn while they party. Save while they spend.",author:"Anonymous"},
+  {text:"A year from now you'll wish you had started today.",author:"Karen Lamb"},
+  {text:"Do something today that your future self will thank you for.",author:"Sean Patrick Flanery"},
+  {text:"The man who moves a mountain begins by carrying away small stones.",author:"Confucius"},
+  {text:"Discipline is choosing between what you want now and what you want most.",author:"Augusta F. Kantra"},
+  {text:"Build your dream, or someone else will hire you to build theirs.",author:"Farrah Gray"},
+  {text:"Focus on being productive instead of busy.",author:"Tim Ferriss"},
+  {text:"Success is the sum of small efforts repeated day in and day out.",author:"Robert Collier"},
+  {text:"Whoever you are, whatever you're building — keep going.",author:"Anonymous"},
+];
+
+/* ─── STATE ──�� */
+let monthlyGoals  = JSON.parse(localStorage.getItem('focus_monthly')||'null') || {month:'',items:[]};
+let dailyItems    = JSON.parse(localStorage.getItem('focus_daily')||'null') || {items:[]};
+let weeklyGoals   = JSON.parse(localStorage.getItem('focus_weekly')||'null') || {items:[]};
+let sidebarCollapsed = JSON.parse(localStorage.getItem('focus_sidebar_collapsed')||'false');
+let nextMonthlyId = Math.max(...(monthlyGoals.items||[]).map(t=>t.id),0)+1;
+let nextDailyId   = Math.max(...(dailyItems.items||[]).map(t=>t.id),0)+1;
+let nextWeeklyId  = Math.max(...(weeklyGoals.items||[]).map(t=>t.id),0)+1;
+let currentView   = 'daily';
+let dailyCompletedOpen = false;
+let weeklyCompletedOpen = false;
+let monthlyCompletedOpen = false;
+let displayMonth = new Date();
+
+const now = new Date();
+const todayStr = now.toDateString();
+
+function saveMonthly() { localStorage.setItem('focus_monthly', JSON.stringify(monthlyGoals)); }
+function saveDaily() { localStorage.setItem('focus_daily', JSON.stringify(dailyItems)); }
+function saveWeekly() { localStorage.setItem('focus_weekly', JSON.stringify(weeklyGoals)); }
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmt(ts){ return new Date(ts).toLocaleDateString('en-GB',{day:'numeric',month:'short'}); }
+
+/* ─── SIDEBAR TOGGLE ─── */
+function toggleSidebar() {
+  sidebarCollapsed = !sidebarCollapsed;
+  const layout = document.getElementById('layout');
+  const sidebar = document.getElementById('sidebar');
+  layout.classList.toggle('collapsed', sidebarCollapsed);
+  sidebar.classList.toggle('collapsed', sidebarCollapsed);
+  localStorage.setItem('focus_sidebar_collapsed', sidebarCollapsed);
+}
+
+/* ─── UPDATE SIDEBAR ─── */
+function updateSidebar() {
+  const allItems = [
+    ...monthlyGoals.items.filter(t => !t.done),
+    ...dailyItems.items.filter(t => !t.done),
+    ...weeklyGoals.items.filter(t => !t.done)
+  ];
+
+  const allDone = [
+    ...monthlyGoals.items.filter(t => t.done),
+    ...dailyItems.items.filter(t => t.done),
+    ...weeklyGoals.items.filter(t => t.done)
+  ];
+
+  const total = allItems.length + allDone.length;
+  const doneCount = allDone.length;
+  const rem = allItems.length;
+  const pct = total ? Math.round((doneCount / total) * 100) : 0;
+
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-done').textContent = doneCount;
+  document.getElementById('s-rem').textContent = rem;
+  document.getElementById('s-pct').textContent = pct + '%';
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-label').textContent = pct + '%';
+
+  const categories = ['shopify', 'affiliate', 'yt', 'masters', 'fiverr'];
+  
+  categories.forEach(cat => {
+    const monthlyCount = monthlyGoals.items.filter(t => t.tag === cat && !t.done).length;
+    const dailyCount = dailyItems.items.filter(t => t.tag === cat && !t.done).length;
+    const weeklyCount = weeklyGoals.items.filter(t => t.tag === cat && !t.done).length;
+    const total = monthlyCount + dailyCount + weeklyCount;
+    document.getElementById('count-' + cat).textContent = total;
+  });
+
+  const allCount = monthlyGoals.items.filter(t => !t.done).length + 
+                   dailyItems.items.filter(t => !t.done).length + 
+                   weeklyGoals.items.filter(t => !t.done).length;
+  document.getElementById('count-all').textContent = allCount;
+}
+
+/* ─── VIEW SWITCHING ─── */
+function setView(v, el) {
+  currentView = v;
+  document.querySelectorAll('.view-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.view-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  if (v==='monthly')  renderMonthly();
+  if (v==='daily')  renderDaily();
+  if (v==='weekly') renderWeekly();
+}
+
+function setTag(tag, el) {
+  const currentTag = tag;
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ─── DAILY (PERSISTS) ─── */
+function addDaily() {
+  const inp=document.getElementById('daily-input');
+  const tag=document.getElementById('daily-tag').value;
+  const text=inp.value.trim();
+  if(!text) return;
+  dailyItems.items.unshift({id:nextDailyId++,text,tag,done:false});
+  inp.value=''; saveDaily(); renderDaily(); updateSidebar();
+}
+
+function toggleDaily(id) {
+  const t=dailyItems.items.find(t=>t.id===id);
+  if(t){t.done=!t.done;saveDaily();renderDaily();updateSidebar();}
+}
+
+function deleteDaily(id) {
+  dailyItems.items=dailyItems.items.filter(t=>t.id!==id);
+  saveDaily();renderDaily();updateSidebar();
+}
+
+function toggleCompletedDaily() {
+  dailyCompletedOpen=!dailyCompletedOpen;
+  const body=document.getElementById('daily-completed-body');
+  const arrow=document.getElementById('daily-toggle-arrow');
+  if(body) body.classList.toggle('open',dailyCompletedOpen);
+  if(arrow) arrow.classList.toggle('open',dailyCompletedOpen);
+}
+
+function dailyTaskHTML(t,delay) {
+  return `<div class="task ${t.done?'done':''}" style="animation-delay:${delay}s" onclick="toggleDaily(${t.id})">
+    <div class="cb"><svg width="9" height="7" viewBox="0 0 9 7" fill="none"><polyline points="1,3.5 3.2,5.8 8,1" stroke="#0c0c0a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="task-body">
+      <div class="task-text">${esc(t.text)}</div>
+      <div class="task-meta"><span class="task-tag ${t.tag}">${TAGS[t.tag]}</span></div>
+    </div>
+    <button class="del-btn" onclick="event.stopPropagation();deleteDaily(${t.id})" title="Remove">×</button>
+  </div>`;
+}
+
+function renderDaily() {
+  const items=dailyItems.items;
+  const pending=items.filter(t=>!t.done);
+  const done=items.filter(t=>t.done);
+  const doneCount=done.length;
+  const pct=items.length?Math.round((doneCount/items.length)*100):0;
+
+  document.getElementById('main-sub').textContent=
+    items.length===0?'Plan your days ahead.':
+    pct===100?'All done today!':
+    `${items.length-doneCount} task${items.length-doneCount!==1?'s':''} remaining.`;
+
+  let html='';
+  if(pending.length){
+    html+=`<div class="section-header"><span class="section-title">plan</span><div class="section-line"></div></div>`;
+    pending.forEach((t,i)=>{html+=dailyTaskHTML(t,i*0.03);});
+  }
+  if(done.length){
+    html+=`<div class="completed-toggle" onclick="toggleCompletedDaily()">
+      <div class="toggle-arrow ${dailyCompletedOpen?'open':''}" id="daily-toggle-arrow">
+        <svg width="9" height="6" viewBox="0 0 9 6" fill="none"><polyline points="1,1 4.5,5 8,1" stroke="#706e66" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="section-title">completed</span>
+      <span class="completed-count">${done.length}</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="completed-body ${dailyCompletedOpen?'open':''}" id="daily-completed-body">
+      ${done.map((t,i)=>dailyTaskHTML(t,i*0.02)).join('')}
+    </div>`;
+  }
+  if(!items.length) html=`<div class="empty">No plans yet.<br/>Schedule what you want to do.</div>`;
+  document.getElementById('daily-list').innerHTML=html;
+}
+
+/* ─── WEEKLY (PERSISTS) ─── */
+function addWeekly() {
+  const inp=document.getElementById('weekly-input');
+  const tag=document.getElementById('weekly-tag').value;
+  const text=inp.value.trim();
+  if(!text) return;
+  weeklyGoals.items.unshift({id:nextWeeklyId++,text,tag,done:false});
+  inp.value=''; saveWeekly(); renderWeekly(); updateSidebar();
+}
+
+function toggleWeekly(id) {
+  const t=weeklyGoals.items.find(t=>t.id===id);
+  if(t){t.done=!t.done;saveWeekly();renderWeekly();updateSidebar();}
+}
+
+function deleteWeekly(id) {
+  weeklyGoals.items=weeklyGoals.items.filter(t=>t.id!==id);
+  saveWeekly();renderWeekly();updateSidebar();
+}
+
+function toggleCompletedWeekly() {
+  weeklyCompletedOpen=!weeklyCompletedOpen;
+  const body=document.getElementById('weekly-completed-body');
+  const arrow=document.getElementById('weekly-toggle-arrow');
+  if(body) body.classList.toggle('open',weeklyCompletedOpen);
+  if(arrow) arrow.classList.toggle('open',weeklyCompletedOpen);
+}
+
+function weeklyTaskHTML(t,delay) {
+  return `<div class="task ${t.done?'done':''}" style="animation-delay:${delay}s" onclick="toggleWeekly(${t.id})">
+    <div class="cb"><svg width="9" height="7" viewBox="0 0 9 7" fill="none"><polyline points="1,3.5 3.2,5.8 8,1" stroke="#0c0c0a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="task-body">
+      <div class="task-text">${esc(t.text)}</div>
+      <div class="task-meta"><span class="task-tag ${t.tag}">${TAGS[t.tag]}</span></div>
+    </div>
+    <button class="del-btn" onclick="event.stopPropagation();deleteWeekly(${t.id})" title="Remove">×</button>
+  </div>`;
+}
+
+function renderWeekly() {
+  const items=weeklyGoals.items;
+  const pending=items.filter(t=>!t.done);
+  const done=items.filter(t=>t.done);
+  const doneCount=done.length;
+  const pct=items.length?Math.round((doneCount/items.length)*100):0;
+
+  document.getElementById('main-sub').textContent=
+    items.length===0?'Set your weekly goals.':
+    pct===100?'Week crushed!':
+    `${items.length-doneCount} goal${items.length-doneCount!==1?'s':''} left.`;
+
+  /* day strip */
+  const mon=new Date(now);
+  mon.setDate(now.getDate()-(now.getDay()===0?6:now.getDay()-1));
+  let dayHTML='';
+  for(let i=0;i<7;i++){
+    const d=new Date(mon); d.setDate(mon.getDate()+i);
+    const isToday=d.toDateString()===todayStr;
+    const dotsCount=Math.min(pending.length,3);
+    const doneDots=Math.min(done.length,3);
+    let dots='';
+    for(let x=0;x<dotsCount;x++) dots+=`<div class="day-dot"></div>`;
+    for(let x=0;x<doneDots;x++) dots+=`<div class="day-dot done"></div>`;
+    dayHTML+=`<div class="day-col ${isToday?'today':''}">
+      <div class="day-name">${DAYS_SHORT[d.getDay()]}</div>
+      <div class="day-num-small">${d.getDate()}</div>
+      <div class="day-dots">${isToday?dots:''}</div>
+    </div>`;
+  }
+  document.getElementById('day-cols').innerHTML=dayHTML;
+
+  /* week range label */
+  const sun=new Date(mon); sun.setDate(mon.getDate()+6);
+  document.getElementById('week-range').textContent=
+    mon.getDate()+' '+MONTHS[mon.getMonth()].slice(0,3)+' – '+sun.getDate()+' '+MONTHS[sun.getMonth()].slice(0,3);
+
+  let html='';
+  if(pending.length){
+    html+=`<div class="section-header"><span class="section-title">this week</span><div class="section-line"></div></div>`;
+    pending.forEach((t,i)=>{html+=weeklyTaskHTML(t,i*0.03);});
+  }
+  if(done.length){
+    html+=`<div class="completed-toggle" onclick="toggleCompletedWeekly()">
+      <div class="toggle-arrow ${weeklyCompletedOpen?'open':''}" id="weekly-toggle-arrow">
+        <svg width="9" height="6" viewBox="0 0 9 6" fill="none"><polyline points="1,1 4.5,5 8,1" stroke="#706e66" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="section-title">completed</span>
+      <span class="completed-count">${done.length}</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="completed-body ${weeklyCompletedOpen?'open':''}" id="weekly-completed-body">
+      ${done.map((t,i)=>weeklyTaskHTML(t,i*0.02)).join('')}
+    </div>`;
+  }
+  if(!items.length) html=`<div class="empty">No weekly goals yet.<br/>Think big — what must happen this week?</div>`;
+  document.getElementById('weekly-list').innerHTML=html;
+}
+
+/* ─── MONTHLY ─── */
+function prevMonth() {
+  displayMonth.setMonth(displayMonth.getMonth() - 1);
+  renderMonthly();
+}
+
+function nextMonth() {
+  displayMonth.setMonth(displayMonth.getMonth() + 1);
+  renderMonthly();
+}
+
+function addMonthly() {
+  const inp=document.getElementById('monthly-input');
+  const tag=document.getElementById('monthly-tag').value;
+  const text=inp.value.trim();
+  if(!text) return;
+  monthlyGoals.items.unshift({id:nextMonthlyId++,text,tag,done:false});
+  inp.value=''; saveMonthly(); renderMonthly(); updateSidebar();
+}
+
+function toggleMonthly(id) {
+  const t=monthlyGoals.items.find(t=>t.id===id);
+  if(t){t.done=!t.done;saveMonthly();renderMonthly();updateSidebar();}
+}
+
+function deleteMonthly(id) {
+  monthlyGoals.items=monthlyGoals.items.filter(t=>t.id!==id);
+  saveMonthly();renderMonthly();updateSidebar();
+}
+
+function toggleCompletedMonthly() {
+  monthlyCompletedOpen=!monthlyCompletedOpen;
+  const body=document.getElementById('monthly-completed-body');
+  const arrow=document.getElementById('monthly-toggle-arrow');
+  if(body) body.classList.toggle('open',monthlyCompletedOpen);
+  if(arrow) arrow.classList.toggle('open',monthlyCompletedOpen);
+}
+
+function monthlyTaskHTML(t,delay) {
+  return `<div class="task ${t.done?'done':''}" style="animation-delay:${delay}s" onclick="toggleMonthly(${t.id})">
+    <div class="cb"><svg width="9" height="7" viewBox="0 0 9 7" fill="none"><polyline points="1,3.5 3.2,5.8 8,1" stroke="#0c0c0a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="task-body">
+      <div class="task-text">${esc(t.text)}</div>
+      <div class="task-meta"><span class="task-tag ${t.tag}">${TAGS[t.tag]}</span></div>
+    </div>
+    <button class="del-btn" onclick="event.stopPropagation();deleteMonthly(${t.id})" title="Remove">×</button>
+  </div>`;
+}
+
+function renderMonthly() {
+  const items=monthlyGoals.items;
+  const pending=items.filter(t=>!t.done);
+  const done=items.filter(t=>t.done);
+  const doneCount=done.length;
+  const pct=items.length?Math.round((doneCount/items.length)*100):0;
+
+  document.getElementById('month-title').textContent=MONTHS[displayMonth.getMonth()]+' '+displayMonth.getFullYear();
+  document.getElementById('main-sub').textContent=
+    items.length===0?'Plan your month above.':
+    pct===100?'Month completed. Set new goals.':
+    `${items.length-doneCount} monthly goal${items.length-doneCount!==1?'s':''} remaining.`;
+
+  let html='';
+  if(pending.length){
+    html+=`<div class="section-header"><span class="section-title">this month</span><div class="section-line"></div></div>`;
+    pending.forEach((t,i)=>{html+=monthlyTaskHTML(t,i*0.03);});
+  }
+  if(done.length){
+    html+=`<div class="completed-toggle" onclick="toggleCompletedMonthly()">
+      <div class="toggle-arrow ${monthlyCompletedOpen?'open':''}" id="monthly-toggle-arrow">
+        <svg width="9" height="6" viewBox="0 0 9 6" fill="none"><polyline points="1,1 4.5,5 8,1" stroke="#706e66" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="section-title">completed</span>
+      <span class="completed-count">${done.length}</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="completed-body ${monthlyCompletedOpen?'open':''}" id="monthly-completed-body">
+      ${done.map((t,i)=>monthlyTaskHTML(t,i*0.02)).join('')}
+    </div>`;
+  }
+  if(!items.length) html=`<div class="empty">No monthly goals yet.<br/>Think long-term — what should you achieve this month?</div>`;
+  document.getElementById('monthly-list').innerHTML=html;
+}
+
+/* ─── KEYBOARD ─── */
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter') return;
+  const active=document.activeElement;
+  if(active.id==='monthly-input') addMonthly();
+  if(active.id==='daily-input') addDaily();
+  if(active.id==='weekly-input') addWeekly();
+});
+
+/* ─── DATE & QUOTE ─── */
+(function(){
+  document.getElementById('day-num').textContent=String(now.getDate()).padStart(2,'0');
+  document.getElementById('date-full').textContent=DAYS_FULL[now.getDay()]+' · '+MONTHS[now.getMonth()]+' '+now.getFullYear();
+  document.getElementById('di-day').textContent=DAYS_FULL[now.getDay()];
+  const q=QUOTES[now.getDate()%QUOTES.length];
+  document.getElementById('quote-text').textContent=q.text;
+  document.getElementById('quote-author').textContent='— '+q.author;
+})();
+
+/* ─── INIT ─── */
+if(sidebarCollapsed) {
+  document.getElementById('layout').classList.add('collapsed');
+  document.getElementById('sidebar').classList.add('collapsed');
+}
+renderDaily();
+updateSidebar();
+</script>
+</body>
+</html>
